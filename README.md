@@ -2,7 +2,7 @@
 
 **Projeto Integrado – Instrumentação e Microcontroladores** · 2º semestre de 2026
 
-![Foto do projeto](docs/foto_projeto.jpg)
+![Rebobinadeira montada](docs/foto_projeto.jpg)
 
 ## Integrantes
 
@@ -27,11 +27,11 @@ O filme sai do rolo de entrada, passa **por baixo** de um rolo móvel (o *bailar
 
 - **Tensão:** é dada pelo **peso do rolo bailarino**. Não há mola, contrapeso nem célula de carga. Enquanto o braço do bailarino flutua no meio do curso, a tensão fica garantida pela gravidade.
 - **Malha 1 – braço do bailarino → freio.** Um potenciômetro no eixo do braço mede sua posição (sensor **analógico**). Um controlador PID comanda um **servo** que pressiona uma sapata de borracha contra um tambor no rolo de entrada:
-  - braço do balancim subindo → freio alivia;
+  - braço subindo → freio alivia;
   - braço descendo → freio aperta.
 
   Mantendo o braço no meio, a entrada libera exatamente o filme que a saída puxa.
-- **Malha 2 – velocidade do filme → motor.** Um **encoder óptico** (sensor **digital**) num rolo de Ø30 mm gera um pulso a cada 4,712 mm de filme. O firmware mede a velocidade pelo tempo entre pulsos e comanda um **motor de passo NEMA 17** no rolo de saída. Usa feed-forward pelo diâmetro estimado do rolo, que cresce ao enrolar, e uma correção PI.
+- **Malha 2 – velocidade do filme → motor.** Um **encoder óptico** de ranhura (sensor **digital**) num rolo de Ø30 mm gera um pulso a cada 4,712 mm de filme. O firmware mede a velocidade pelo tempo entre pulsos e comanda um **motor de passo NEMA 17** no rolo de saída. Usa feed-forward pelo diâmetro estimado do rolo, que cresce ao enrolar, e uma correção PI.
 - **Comprimento:** contado nos pulsos do encoder, independente do diâmetro dos rolos. Perto do alvo, a velocidade é reduzida para parar no ponto certo.
 - **Supervisão:** uma máquina de estados conduz o trabalho: PRONTO → PRÉ-TENSÃO → RODANDO → PARANDO → CONCLUÍDO. Alarmes param a máquina em caso de:
   - tensão alta;
@@ -59,7 +59,7 @@ flowchart LR
     end
 
     subgraph SAI["Saídas"]
-        SERVO["Servo S3305<br/>freio do rolo de entrada<br/>(PWM, GP13)"]
+        SERVO["Servo MG995<br/>freio do rolo de entrada<br/>(PWM, GP13)"]
         DRV["Driver A4988<br/>(STEP GP1, DIR GP0, EN GP6)"]
         MOTOR["Motor de passo NEMA 17<br/>rolo de saída"]
         OLED["Display OLED SSD1306<br/>(I²C, GP16/GP17)"]
@@ -104,10 +104,25 @@ flowchart LR
 - Bailarino (balancim) por gravidade, sem batentes mecânicos: o curso útil do braço é definido na calibração do potenciômetro.
 - Freio: servo empurrando uma alavanca com sapata de borracha contra um tambor de PLA Ø60 mm no eixo de entrada.
 - Motor de passo direto no eixo de saída, a 1/16 de passo (3200 passos por volta).
+- Peças impressas em PLA: STL em [`hardware/cad/stl/`](hardware/cad/stl/) e arquivos originais do SolidWorks em [`hardware/cad/solidworks/`](hardware/cad/solidworks/). As chapas de MDF estão em DXF, para corte, em [`hardware/cad/dxf/`](hardware/cad/dxf/):
+
+![Vistas isométricas das peças impressas](docs/mosaico_pecas_isometricas.png)
+
+| | Peça | | Peça | | Peça |
+|---|---|---|---|---|---|
+| (a) | Acoplamento do potenciômetro | (f) | Braço do servo (alavanca do freio) | (k) | Disco do encoder |
+| (b) | Suporte do potenciômetro | (g) | Suporte do servomotor | (l) | Suporte do sensor óptico |
+| (c) | Braço do bailarino | (h) | Tambor do freio (eixo de entrada) | (m) | Rolo dos eixos |
+| (d) | Pino do bailarino | (i) | Encaixe do rolo de entrada | (n) | Suporte do motor de passo |
+| (e) | Rolo do bailarino | (j) | Rolo guia de montagem | (o) | Suporte do display |
 
 ### Eletrônica
 - **Alimentação:** fonte única de 12 V com proteção contra inversão de polaridade. Um conversor buck externo gera 5 V para o servo e o Pico.
-- **PCB:** face simples, sem jumpers, simulada em ngspice.
+- **PCB:** face simples, 142 × 112 mm, sem jumpers, projetada no KiCad ([`hardware/pcb/`](hardware/pcb/)). O DRC não aponta erros elétricos: 0 pads desconectados e 0 erros de footprint. Os 25 itens do relatório são avisos de configuração da biblioteca de footprints.
+
+| Vista 3D | Trilhas de cobre |
+|---|---|
+| ![Vista 3D da PCB](docs/pcb3d_vista_cima.png) | ![Trilhas de cobre da PCB](docs/pcb_layout_cobre.png) |
 
 | Sinal | Pino do Pico |
 |---|---|
@@ -121,6 +136,29 @@ flowchart LR
 
 A lista completa de componentes está em [`hardware/LISTA_DE_COMPONENTES.md`](hardware/LISTA_DE_COMPONENTES.md).
 
+## Firmware
+
+Código em C com o Pico SDK 2.3.1 e o FreeRTOS, em [`firmware/`](firmware/):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `src/main.c` | Tarefas do FreeRTOS, máquina de estados, calibração, comandos pela serial, tela |
+| `src/pid.c`, `src/pid.h` | PID discreto: derivada sobre a medição com filtro, anti-windup, reinício sem degrau |
+| `src/malhas.c`, `src/malhas.h` | Malha do freio com ganho escalonado e malha de velocidade com feed-forward pelo diâmetro |
+| `src/oled.h` | Driver do display SSD1306 |
+| `test/teste_host.c` | Testes das malhas no PC |
+
+**Como compilar:**
+1. Baixe o FreeRTOS-Kernel para dentro de `firmware/`. Ele não vai junto no repositório: `git clone https://github.com/FreeRTOS/FreeRTOS-Kernel.git firmware/FreeRTOS-Kernel`.
+2. No VS Code, use a extensão Raspberry Pi Pico: **Import Project** → pasta `firmware` → **Compile Project**.
+3. Grave o `build/rebobinadeira.uf2` no Pico (modo BOOTSEL).
+
+## Simulação
+
+As malhas foram validadas por simulação *software-in-the-loop*: o `pid.c` e o `malhas.c` do firmware, sem alteração, rodam no PC contra um modelo físico da máquina, com imperfeições sorteadas e 30 execuções de Monte Carlo. Os gráficos estão em [`docs/simulacao/`](docs/simulacao/).
+
+![Comprimento, erro de seguimento e velocidade a 100 mm/s (simulação)](docs/simulacao/fig_trace_100.png)
+
 ## Operação
 
 | Botão | Toque curto | Segurar |
@@ -133,10 +171,14 @@ A lista completa de componentes está em [`hardware/LISTA_DE_COMPONENTES.md`](ha
 
 ```
 ├── README.md
-├── docs/          fotos, diagramas, relatório e apresentação
+├── docs/              imagens e apresentação oral
+│   └── simulacao/     gráficos da simulação
 ├── hardware/
-│   ├── pcb/       projeto KiCad, Gerber e PDFs
-│   ├── cad/       peças mecânicas (chapas, tambor, disco do encoder)
+│   ├── pcb/           projeto KiCad e relatório de DRC
+│   ├── cad/
+│   │   ├── stl/         peças impressas (STL)
+│   │   ├── dxf/         chapas de MDF para corte
+│   │   └── solidworks/  peças do projeto (+ componentes_comerciais/: motor, servo, sensor, display, potenciômetro)
 │   └── LISTA_DE_COMPONENTES.md
-└── firmware/      código do RP2040 (a publicar)
+└── firmware/          código C + FreeRTOS do RP2040
 ```

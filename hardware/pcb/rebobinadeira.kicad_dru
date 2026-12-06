@@ -1,0 +1,9 @@
+(version 1)
+# Regras para placa caseira / fresada de face simples
+(rule "trilha minima 0,6 mm"
+  (condition "A.Type == 'track'")
+  (constraint track_width (min 0.6mm)))
+(rule "folga entre cobres 0,5 mm"
+  (constraint clearance (min 0.5mm)))
+(rule "cobre longe da borda"
+  (constraint edge_clearance (min 0.5mm)))

@@ -104,21 +104,35 @@ flowchart LR
 - Bailarino (balancim) por gravidade, sem batentes mecânicos: o curso útil do braço é definido na calibração do potenciômetro.
 - Freio: servo empurrando uma alavanca com sapata de borracha contra um tambor de PLA Ø60 mm no eixo de entrada.
 - Motor de passo direto no eixo de saída, a 1/16 de passo (3200 passos por volta).
-- Peças impressas em PLA: STL em [`hardware/cad/stl/`](hardware/cad/stl/) e arquivos originais do SolidWorks em [`hardware/cad/solidworks/`](hardware/cad/solidworks/). As chapas de MDF estão em DXF, para corte, em [`hardware/cad/dxf/`](hardware/cad/dxf/):
+- Disposição dos eixos e caminho do filme:
 
-![Vistas isométricas das peças impressas](docs/mosaico_pecas_isometricas.png)
+![Disposição dos eixos e caminho do filme](docs/disposicao_eixos.png)
 
-| | Peça | | Peça | | Peça |
-|---|---|---|---|---|---|
-| (a) | Acoplamento do potenciômetro | (f) | Braço do servo (alavanca do freio) | (k) | Disco do encoder |
-| (b) | Suporte do potenciômetro | (g) | Suporte do servomotor | (l) | Suporte do sensor óptico |
-| (c) | Braço do bailarino | (h) | Tambor do freio (eixo de entrada) | (m) | Rolo dos eixos |
-| (d) | Pino do bailarino | (i) | Encaixe do rolo de entrada | (n) | Suporte do motor de passo |
-| (e) | Rolo do bailarino | (j) | Rolo guia de montagem | (o) | Suporte do display |
+- Peças impressas em PLA: STL em [`hardware/cad/stl/`](hardware/cad/stl/) e arquivos do SolidWorks em [`hardware/cad/solidworks/`](hardware/cad/solidworks/). As chapas de MDF (base e laterais) estão em [`hardware/cad/estrutura_mdf/`](hardware/cad/estrutura_mdf/), em DXF para corte e em SolidWorks.
+
+![Vistas isométricas das peças impressas](docs/pecas_impressas.png)
+
+| Peça | Função |
+|---|---|
+| Acoplamento_Potenciometro | Liga o eixo do bailarino ao eixo do potenciômetro |
+| Braço_Servo | Alavanca do freio (40,45 mm), leva a sapata de borracha |
+| Disco_Encoder | Disco de 20 ranhuras, Ø40 mm, no rolo do encoder |
+| Display | Suporte do display OLED |
+| Pino_Bailarino | Eixo do braço do bailarino, apoiado em rolamentos |
+| Rolo_Eixos | Rolos guia e do encoder |
+| Rolo_balancinho | Rolo móvel do bailarino (define a tensão pelo peso) |
+| Suporte_Balancinho | Braço que liga o pino do bailarino ao rolo móvel |
+| Suporte_Motor_Passo | Fixa o NEMA 17 na chapa lateral, coaxial ao rolo de saída |
+| Suporte_Potenciometro | Posiciona o potenciômetro alinhado ao pivô |
+| Suporte_Sensor_Optico | Fixa o sensor de ranhura junto ao disco do encoder |
+| Suporte_ServoMotor | Fixa o servo do freio ao lado do tambor |
+| Tambor_Eixo_entrada | Tambor de freio Ø60 mm no eixo do rolo de entrada |
 
 ### Eletrônica
 - **Alimentação:** fonte única de 12 V com proteção contra inversão de polaridade. Um conversor buck externo gera 5 V para o servo e o Pico.
 - **PCB:** face simples, 142 × 112 mm, sem jumpers, projetada no KiCad ([`hardware/pcb/`](hardware/pcb/)). O DRC não aponta erros elétricos: 0 pads desconectados e 0 erros de footprint. Os 25 itens do relatório são avisos de configuração da biblioteca de footprints.
+
+![Esquema elétrico da placa de controle](docs/esquema_eletrico.png)
 
 | Vista 3D | Trilhas de cobre |
 |---|---|
@@ -146,18 +160,11 @@ Código em C com o Pico SDK 2.3.1 e o FreeRTOS, em [`firmware/`](firmware/):
 | `src/pid.c`, `src/pid.h` | PID discreto: derivada sobre a medição com filtro, anti-windup, reinício sem degrau |
 | `src/malhas.c`, `src/malhas.h` | Malha do freio com ganho escalonado e malha de velocidade com feed-forward pelo diâmetro |
 | `src/oled.h` | Driver do display SSD1306 |
-| `test/teste_host.c` | Testes das malhas no PC |
 
 **Como compilar:**
 1. Baixe o FreeRTOS-Kernel para dentro de `firmware/`. Ele não vai junto no repositório: `git clone https://github.com/FreeRTOS/FreeRTOS-Kernel.git firmware/FreeRTOS-Kernel`.
 2. No VS Code, use a extensão Raspberry Pi Pico: **Import Project** → pasta `firmware` → **Compile Project**.
 3. Grave o `build/rebobinadeira.uf2` no Pico (modo BOOTSEL).
-
-## Simulação
-
-As malhas foram validadas por simulação *software-in-the-loop*: o `pid.c` e o `malhas.c` do firmware, sem alteração, rodam no PC contra um modelo físico da máquina, com imperfeições sorteadas e 30 execuções de Monte Carlo. Os gráficos estão em [`docs/simulacao/`](docs/simulacao/).
-
-![Comprimento, erro de seguimento e velocidade a 100 mm/s (simulação)](docs/simulacao/fig_trace_100.png)
 
 ## Operação
 
@@ -171,14 +178,15 @@ As malhas foram validadas por simulação *software-in-the-loop*: o `pid.c` e o 
 
 ```
 ├── README.md
-├── docs/              imagens e apresentação oral
-│   └── simulacao/     gráficos da simulação
+├── docs/                  fotos, figuras e apresentação oral
 ├── hardware/
-│   ├── pcb/           projeto KiCad e relatório de DRC
+│   ├── pcb/               projeto KiCad e relatório de DRC
 │   ├── cad/
-│   │   ├── stl/         peças impressas (STL)
-│   │   ├── dxf/         chapas de MDF para corte
-│   │   └── solidworks/  peças do projeto (+ componentes_comerciais/: motor, servo, sensor, display, potenciômetro)
+│   │   ├── stl/           peças impressas (STL)
+│   │   ├── solidworks/    peças impressas (SolidWorks)
+│   │   └── estrutura_mdf/ base e laterais de MDF (DXF e SolidWorks)
 │   └── LISTA_DE_COMPONENTES.md
-└── firmware/          código C + FreeRTOS do RP2040
+└── firmware/              código C + FreeRTOS do RP2040
 ```
+
+A apresentação oral está em [`docs/Apresentacao_Oral_Rebobinadeira.pptx`](docs/Apresentacao_Oral_Rebobinadeira.pptx).
